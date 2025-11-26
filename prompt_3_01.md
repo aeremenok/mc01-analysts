@@ -1,0 +1,1 @@
+На основании requirements.md и user-stories.md выдели все сущности системы
