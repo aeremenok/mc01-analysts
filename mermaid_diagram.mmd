@@ -1,0 +1,23 @@
+graph TD
+    %% Start event
+    Start((Начало процесса))
+    
+    %% Activities
+    Subscribe[Подписаться на определенные данные (топики) для сохранения в DWH]
+    Store[Централизованное хранение данных из Kafka (DWH)]
+    History[Отслеживание историчности данных]
+    Visualize[Визуализация данных для построения дашбордов]
+    Display[Отображение количества объектов городского хозяйства по округам/районам]
+    Manage[Управление подписками на топики]
+    Process[Обработка данных из Kafka в реальном времени]
+    End((Конец процесса))
+    
+    %% Connections
+    Start --> Subscribe
+    Subscribe --> Store
+    Store --> History
+    History --> Visualize
+    Visualize --> Display
+    Display --> Manage
+    Manage --> Process
+    Process --> End

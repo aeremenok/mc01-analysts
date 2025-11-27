@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             targetNamespace="http://bpmn.io/schema/bpmn">
+  
+  <process id="Process_1">
+    <laneSet>
+      <lane id="Lane_1" name="Пользователь Информационной Системы (ИС)">
+        <flowNodeRef>StartEvent_1</flowNodeRef>
+        <flowNodeRef>Task_1</flowNodeRef>
+        <flowNodeRef>Task_4</flowNodeRef>
+        <flowNodeRef>Task_5</flowNodeRef>
+        <flowNodeRef>EndEvent_1</flowNodeRef>
+      </lane>
+      <lane id="Lane_2" name="Владелец Информационной Системы (ИС)">
+        <flowNodeRef>Task_2</flowNodeRef>
+        <flowNodeRef>Task_3</flowNodeRef>
+        <flowNodeRef>Task_6</flowNodeRef>
+      </lane>
+      <lane id="Lane_3" name="Администратор DWH">
+        <flowNodeRef>Task_7</flowNodeRef>
+      </lane>
+    </laneSet>
+    
+    <startEvent id="StartEvent_1" name="Начало процесса"/>
+    
+    <userTask id="Task_1" name="Подписаться на определенные данные (топики) для сохранения в DWH">
+      <incoming>Flow_1</incoming>
+      <outgoing>Flow_2</outgoing>
+    </userTask>
+    
+    <userTask id="Task_2" name="Централизованное хранение данных из Kafka (DWH)">
+      <incoming>Flow_2</incoming>
+      <outgoing>Flow_3</outgoing>
+    </userTask>
+    
+    <userTask id="Task_3" name="Отслеживание историчности данных">
+      <incoming>Flow_3</incoming>
+      <outgoing>Flow_4</outgoing>
+    </userTask>
+    
+    <userTask id="Task_4" name="Визуализация данных для построения дашбордов">
+      <incoming>Flow_4</incoming>
+      <outgoing>Flow_5</outgoing>
+    </userTask>
+    
+    <userTask id="Task_5" name="Отображение количества объектов городского хозяйства по округам/районам">
+      <incoming>Flow_5</incoming>
+      <outgoing>Flow_6</outgoing>
+    </userTask>
+    
+    <userTask id="Task_6" name="Управление подписками на топики">
+      <incoming>Flow_6</incoming>
+      <outgoing>Flow_7</outgoing>
+    </userTask>
+    
+    <userTask id="Task_7" name="Обработка данных из Kafka в реальном времени">
+      <incoming>Flow_7</incoming>
+      <outgoing>EndEvent_1</outgoing>
+    </userTask>
+    
+    <endEvent id="EndEvent_1" name="Конец процесса"/>
+    
+    <sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_1"/>
+    <sequenceFlow id="Flow_2" sourceRef="Task_1" targetRef="Task_2"/>
+    <sequenceFlow id="Flow_3" sourceRef="Task_2" targetRef="Task_3"/>
+    <sequenceFlow id="Flow_4" sourceRef="Task_3" targetRef="Task_4"/>
+    <sequenceFlow id="Flow_5" sourceRef="Task_4" targetRef="Task_5"/>
+    <sequenceFlow id="Flow_6" sourceRef="Task_5" targetRef="Task_6"/>
+    <sequenceFlow id="Flow_7" sourceRef="Task_6" targetRef="Task_7"/>
+  </process>
+</definitions>

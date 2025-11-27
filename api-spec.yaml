@@ -1,0 +1,1572 @@
+openapi: 3.0.3
+info:
+  title: DWH Management API
+  version: 1.0.0
+  description: API for managing data warehouse and related components
+  contact:
+    name: API Support
+    email: support@example.com
+servers:
+  - url: https://api.example.com/api/v1
+    description: Production server
+  - url: http://localhost:8080/api/v1
+    description: Development server
+paths:
+  /users:
+    get:
+      tags: [User]
+      summary: Получить список пользователей
+      description: |
+        Получает список пользователей с возможностью фильтрации и пагинации.
+        Источник: F-USER-R2 из functions.md
+        Бизнес-правила: 
+        - Пользователи должны быть отфильтрованы по ролевым правам
+        - Пагинация ограничена 100 элементами
+      operationId: getUsers
+      parameters:
+        - name: page
+          in: query
+          required: true
+          description: Номер страницы
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: limit
+          in: query
+          required: true
+          description: Количество элементов на странице
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 20
+        - name: role_filter
+          in: query
+          required: false
+          description: Фильтр по роли
+          schema:
+            type: string
+            enum: [user, admin, owner]
+            example: admin
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserList'
+              example:
+                users:
+                  - id: 123e4567-e89b-12d3-a456-426614174000
+                    username: "johndoe"
+                    email: "john.doe@example.com"
+                    full_name: "John Doe"
+                    role: "admin"
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-01T00:00:00Z"
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 10
+        '400':
+          $ref: '#/components/responses/InvalidPagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-001", "F-USER-R2"]
+      x-confidence: high
+    post:
+      tags: [User]
+      summary: Создать пользователя
+      description: |
+        Создает нового пользователя в системе.
+        Источник: F-USER-C из functions.md
+        Бизнес-правила:
+        - Имя пользователя должно быть уникальным
+        - Роль пользователя должна быть одной из: user, admin, owner
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserInput'
+            example:
+              username: "janedoe"
+              email: "jane.doe@example.com"
+              full_name: "Jane Doe"
+              role: "user"
+      responses:
+        '201':
+          description: Пользователь успешно создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174001
+                username: "janedoe"
+                email: "jane.doe@example.com"
+                full_name: "Jane Doe"
+                role: "user"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '409':
+          $ref: '#/components/responses/DuplicateUser'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-001", "F-USER-C"]
+      x-confidence: high
+  /users/{id}:
+    get:
+      tags: [User]
+      summary: Получить пользователя по ID
+      description: |
+        Получает информацию о пользователе по его уникальному идентификатору.
+        Источник: F-USER-R1 из functions.md
+        Бизнес-правила:
+        - Пользователь должен существовать
+      operationId: getUserById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор пользователя
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174000
+                username: "johndoe"
+                email: "john.doe@example.com"
+                full_name: "John Doe"
+                role: "admin"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-001", "F-USER-R1"]
+      x-confidence: high
+    put:
+      tags: [User]
+      summary: Обновить пользователя
+      description: |
+        Обновляет информацию о пользователе.
+        Источник: F-USER-U из functions.md
+        Бизнес-правила:
+        - Пользователь должен существовать
+        - Поля могут быть обновлены частично
+      operationId: updateUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор пользователя
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateInput'
+            example:
+              email: "john.new@example.com"
+              full_name: "John Smith"
+      responses:
+        '200':
+          description: Пользователь успешно обновлен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174000
+                username: "johndoe"
+                email: "john.new@example.com"
+                full_name: "John Smith"
+                role: "admin"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:01:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-001", "F-USER-U"]
+      x-confidence: high
+    delete:
+      tags: [User]
+      summary: Удалить пользователя
+      description: |
+        Удаляет пользователя по его уникальному идентификатору.
+        Источник: F-USER-D из functions.md
+        Бизнес-правила:
+        - Пользователь должен существовать
+        - Удаление выполняется с сохранением истории
+      operationId: deleteUser
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор пользователя
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        '200':
+          description: Пользователь успешно удален
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/UserNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-001", "F-USER-D"]
+      x-confidence: medium
+  /dashboards:
+    get:
+      tags: [Dashboard]
+      summary: Получить список дашбордов
+      description: |
+        Получает список дашбордов с возможностью фильтрации и пагинации.
+        Источник: F-DASHBOARD-R2 из functions.md
+        Бизнес-правила:
+        - Дашборды могут быть отфильтрованы по владельцу
+        - Пагинация ограничена 100 элементами
+      operationId: getDashboards
+      parameters:
+        - name: page
+          in: query
+          required: true
+          description: Номер страницы
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: limit
+          in: query
+          required: true
+          description: Количество элементов на странице
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 20
+        - name: owner_id
+          in: query
+          required: false
+          description: Фильтр по владельцу
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardList'
+              example:
+                dashboards:
+                  - id: 123e4567-e89b-12d3-a456-426614174002
+                    name: "City Metrics"
+                    description: "Dashboard for city metrics"
+                    owner_id: "123e4567-e89b-12d3-a456-426614174000"
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-01T00:00:00Z"
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 10
+        '400':
+          $ref: '#/components/responses/InvalidPagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-004", "F-DASHBOARD-R2"]
+      x-confidence: high
+    post:
+      tags: [Dashboard]
+      summary: Создать дашборд
+      description: |
+        Создает новый дашборд.
+        Источник: F-DASHBOARD-C из functions.md
+        Бизнес-правила:
+        - Название дашборда обязательно
+        - Владелец должен существовать
+        - Создание дашборда без описания допустимо
+      operationId: createDashboard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardInput'
+            example:
+              name: "City Traffic"
+              description: "Dashboard for traffic analytics"
+              owner_id: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        '201':
+          description: Дашборд успешно создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174003
+                name: "City Traffic"
+                description: "Dashboard for traffic analytics"
+                owner_id: "123e4567-e89b-12d3-a456-426614174000"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-004", "F-DASHBOARD-C"]
+      x-confidence: high
+  /dashboards/{id}:
+    get:
+      tags: [Dashboard]
+      summary: Получить дашборд по ID
+      description: |
+        Получает информацию о дашборде по его уникальному идентификатору.
+        Источник: F-DASHBOARD-R1 из functions.md
+        Бизнес-правила:
+        - Дашборд должен существовать
+      operationId: getDashboardById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор дашборда
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174002"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174002
+                name: "City Metrics"
+                description: "Dashboard for city metrics"
+                owner_id: "123e4567-e89b-12d3-a456-426614174000"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/DashboardNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-004", "F-DASHBOARD-R1"]
+      x-confidence: high
+    put:
+      tags: [Dashboard]
+      summary: Обновить дашборд
+      description: |
+        Обновляет информацию о дашборде.
+        Источник: F-DASHBOARD-U из functions.md
+        Бизнес-правила:
+        - Дашборд должен существовать
+        - Поля могут быть обновлены частично
+      operationId: updateDashboard
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор дашборда
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174002"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DashboardUpdateInput'
+            example:
+              name: "City Traffic Updated"
+              description: "Updated dashboard"
+      responses:
+        '200':
+          description: Дашборд успешно обновлен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Dashboard'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174002
+                name: "City Traffic Updated"
+                description: "Updated dashboard"
+                owner_id: "123e4567-e89b-12d3-a456-426614174000"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:01:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/DashboardNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-004", "F-DASHBOARD-U"]
+      x-confidence: high
+    delete:
+      tags: [Dashboard]
+      summary: Удалить дашборд
+      description: |
+        Удаляет дашборд по его уникальному идентификатору.
+        Источник: F-DASHBOARD-D из functions.md
+        Бизнес-правила:
+        - Дашборд должен существовать
+        - Удаление выполняется с сохранением истории
+      operationId: deleteDashboard
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор дашборда
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174002"
+      responses:
+        '200':
+          description: Дашборд успешно удален
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/DashboardNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-004", "F-DASHBOARD-D"]
+      x-confidence: medium
+  /subscriptions:
+    get:
+      tags: [Subscription]
+      summary: Получить список подписок
+      description: |
+        Получает список подписок с возможностью фильтрации и пагинации.
+        Источник: F-SUBSCRIPTION-R2 из functions.md
+        Бизнес-правила:
+        - Подписки могут быть отфильтрованы по администратору
+        - Пагинация ограничена 100 элементами
+      operationId: getSubscriptions
+      parameters:
+        - name: page
+          in: query
+          required: true
+          description: Номер страницы
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: limit
+          in: query
+          required: true
+          description: Количество элементов на странице
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 20
+        - name: admin_filter
+          in: query
+          required: false
+          description: Фильтр по администратору
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscriptionList'
+              example:
+                subscriptions:
+                  - id: 123e4567-e89b-12d3-a456-426614174004
+                    name: "Traffic Data Subscription"
+                    topic_id: "123e4567-e89b-12d3-a456-426614174005"
+                    admin_id: "123e4567-e89b-12d3-a456-426614174000"
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-01T00:00:00Z"
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 10
+        '400':
+          $ref: '#/components/responses/InvalidPagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-002", "F-SUBSCRIPTION-R2"]
+      x-confidence: high
+    post:
+      tags: [Subscription]
+      summary: Создать подписку
+      description: |
+        Создает новую подписку на топик Kafka.
+        Источник: F-SUBSCRIPTION-C из functions.md
+        Бизнес-правила:
+        - Название подписки обязательно
+        - Топик должен существовать
+        - Администратор должен существовать
+      operationId: createSubscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionInput'
+            example:
+              name: "Urban Data Feed"
+              topic_id: "123e4567-e89b-12d3-a456-426614174005"
+              admin_id: "123e4567-e89b-12d3-a456-426614174000"
+      responses:
+        '201':
+          description: Подписка успешно создана
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174006
+                name: "Urban Data Feed"
+                topic_id: "123e4567-e89b-12d3-a456-426614174005"
+                admin_id: "123e4567-e89b-12d3-a456-426614174000"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-002", "F-SUBSCRIPTION-C"]
+      x-confidence: high
+  /subscriptions/{id}:
+    get:
+      tags: [Subscription]
+      summary: Получить подписку по ID
+      description: |
+        Получает информацию о подписке по её уникальному идентификатору.
+        Источник: F-SUBSCRIPTION-R1 из functions.md
+        Бизнес-правила:
+        - Подписка должна существовать
+      operationId: getSubscriptionById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор подписки
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174004"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174004
+                name: "Traffic Data Subscription"
+                topic_id: "123e4567-e89b-12d3-a456-426614174005"
+                admin_id: "123e4567-e89b-12d3-a456-426614174000"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/SubscriptionNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-002", "F-SUBSCRIPTION-R1"]
+      x-confidence: high
+    put:
+      tags: [Subscription]
+      summary: Обновить подписку
+      description: |
+        Обновляет информацию о подписке.
+        Источник: F-SUBSCRIPTION-U из functions.md
+        Бизнес-правила:
+        - Подписка должна существовать
+        - Поля могут быть обновлены частично
+      operationId: updateSubscription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор подписки
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174004"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscriptionUpdateInput'
+            example:
+              name: "Updated Traffic Data"
+      responses:
+        '200':
+          description: Подписка успешно обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174004
+                name: "Updated Traffic Data"
+                topic_id: "123e4567-e89b-12d3-a456-426614174005"
+                admin_id: "123e4567-e89b-12d3-a456-426614174000"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:01:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/SubscriptionNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-002", "F-SUBSCRIPTION-U"]
+      x-confidence: high
+    delete:
+      tags: [Subscription]
+      summary: Удалить подписку
+      description: |
+        Удаляет подписку по её уникальному идентификатору.
+        Источник: F-SUBSCRIPTION-D из functions.md
+        Бизнес-правила:
+        - Подписка должна существовать
+        - Удаление выполняется с сохранением истории
+      operationId: deleteSubscription
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор подписки
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174004"
+      responses:
+        '200':
+          description: Подписка успешно удалена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/SubscriptionNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-002", "F-SUBSCRIPTION-D"]
+      x-confidence: medium
+  /city-objects:
+    get:
+      tags: [CityObject]
+      summary: Получить список объектов города
+      description: |
+        Получает список объектов города с возможностью фильтрации и пагинации.
+        Источник: F-OBJECT-R2 из functions.md
+        Бизнес-правила:
+        - Объекты могут быть отфильтрованы по типу и району
+        - Пагинация ограничена 100 элементами
+      operationId: getCityObjects
+      parameters:
+        - name: page
+          in: query
+          required: true
+          description: Номер страницы
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: limit
+          in: query
+          required: true
+          description: Количество элементов на странице
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 20
+        - name: type_filter
+          in: query
+          required: false
+          description: Фильтр по типу объекта
+          schema:
+            type: string
+            example: "park"
+        - name: district_filter
+          in: query
+          required: false
+          description: Фильтр по району
+          schema:
+            type: string
+            example: "Central"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CityObjectList'
+              example:
+                objects:
+                  - id: 123e4567-e89b-12d3-a456-426614174007
+                    type: "park"
+                    name: "Central Park"
+                    location: {"lat": 55.7558, "lng": 37.6176}
+                    district: "Central"
+                    created_at: "2025-01-01T00:00:00Z"
+                    updated_at: "2025-01-01T00:00:00Z"
+                pagination:
+                  page: 1
+                  limit: 20
+                  total: 10
+        '400':
+          $ref: '#/components/responses/InvalidPagination'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-013", "F-OBJECT-R2"]
+      x-confidence: high
+    post:
+      tags: [CityObject]
+      summary: Создать объект города
+      description: |
+        Создает новый объект города.
+        Источник: F-OBJECT-C из functions.md
+        Бизнес-правила:
+        - Тип объекта обязателен
+        - Описание объекта может быть не указано
+      operationId: createCityObject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CityObjectInput'
+            example:
+              type: "fountain"
+              name: "City Fountain"
+              location: {"lat": 55.7558, "lng": 37.6176}
+              district: "Central"
+      responses:
+        '201':
+          description: Объект города успешно создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CityObject'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174008
+                type: "fountain"
+                name: "City Fountain"
+                location: {"lat": 55.7558, "lng": 37.6176}
+                district: "Central"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-013", "F-OBJECT-C"]
+      x-confidence: high
+  /city-objects/{id}:
+    get:
+      tags: [CityObject]
+      summary: Получить объект города по ID
+      description: |
+        Получает информацию об объекте города по его уникальному идентификатору.
+        Источник: F-OBJECT-R1 из functions.md
+        Бизнес-правила:
+        - Объект должен существовать
+      operationId: getCityObjectById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор объекта города
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174007"
+      responses:
+        '200':
+          description: Успешный запрос
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CityObject'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174007
+                type: "park"
+                name: "Central Park"
+                location: {"lat": 55.7558, "lng": 37.6176}
+                district: "Central"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:00:00Z"
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/CityObjectNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-013", "F-OBJECT-R1"]
+      x-confidence: high
+    put:
+      tags: [CityObject]
+      summary: Обновить объект города
+      description: |
+        Обновляет информацию об объекте города.
+        Источник: F-OBJECT-U из functions.md
+        Бизнес-правила:
+        - Объект должен существовать
+        - Поля могут быть обновлены частично
+      operationId: updateCityObject
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор объекта города
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174007"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CityObjectUpdateInput'
+            example:
+              name: "Updated Central Park"
+              district: "North"
+      responses:
+        '200':
+          description: Объект города успешно обновлен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CityObject'
+              example:
+                id: 123e4567-e89b-12d3-a456-426614174007
+                type: "park"
+                name: "Updated Central Park"
+                location: {"lat": 55.7558, "lng": 37.6176}
+                district: "North"
+                created_at: "2025-01-01T00:00:00Z"
+                updated_at: "2025-01-01T00:01:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/CityObjectNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-013", "F-OBJECT-U"]
+      x-confidence: high
+    delete:
+      tags: [CityObject]
+      summary: Удалить объект города
+      description: |
+        Удаляет объект города по его уникальному идентификатору.
+        Источник: F-OBJECT-D из functions.md
+        Бизнес-правила:
+        - Объект должен существовать
+        - Удаление выполняется с сохранением истории
+      operationId: deleteCityObject
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Уникальный идентификатор объекта города
+          schema:
+            type: string
+            format: uuid
+            example: "123e4567-e89b-12d3-a456-426614174007"
+      responses:
+        '200':
+          description: Объект города успешно удален
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deleted:
+                    type: boolean
+                    example: true
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/CityObjectNotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-013", "F-OBJECT-D"]
+      x-confidence: medium
+  /data/exports:
+    post:
+      tags: [DataExport]
+      summary: Экспортировать данные в CSV
+      description: |
+        Экспортирует данные в формате CSV для дальнейшего использования.
+        Источник: F-DATA-EXPORT-APP1 из functions.md
+        Бизнес-правила:
+        - Тип объекта обязателен
+        - Экспорт может быть с фильтрами
+      operationId: exportDataToCSV
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataExportInput'
+            example:
+              object_type: "city_object"
+              filters:
+                type: "park"
+      responses:
+        '200':
+          description: Экспорт данных завершен успешно
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataExportResult'
+              example:
+                file_url: "https://storage.example.com/exports/123e4567-e89b-12d3-a456-426614174009.csv"
+                size: 1024
+                created_at: "2025-01-01T00:00:00Z"
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+        - bearerAuth: []
+      x-requirements: ["US-016", "F-DATA-EXPORT-APP1"]
+      x-confidence: high
+components:
+  schemas:
+    User:
+      type: object
+      required:
+        - id
+        - username
+        - role
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        username:
+          type: string
+          maxLength: 255
+          example: "johndoe"
+        email:
+          type: string
+          format: email
+          example: "john.doe@example.com"
+        full_name:
+          type: string
+          maxLength: 255
+          example: "John Doe"
+        role:
+          type: string
+          enum: [user, admin, owner]
+          example: "admin"
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+      x-confidence: high
+    UserInput:
+      type: object
+      required:
+        - username
+        - role
+      properties:
+        username:
+          type: string
+          maxLength: 255
+          example: "janedoe"
+        email:
+          type: string
+          format: email
+          example: "jane.doe@example.com"
+        full_name:
+          type: string
+          maxLength: 255
+          example: "Jane Doe"
+        role:
+          type: string
+          enum: [user, admin, owner]
+          example: "user"
+      x-confidence: high
+    UserUpdateInput:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          example: "jane.new@example.com"
+        full_name:
+          type: string
+          maxLength: 255
+          example: "Jane Smith"
+      x-confidence: high
+    UserList:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 20
+            total:
+              type: integer
+              example: 10
+    Dashboard:
+      type: object
+      required:
+        - id
+        - name
+        - owner_id
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174002"
+        name:
+          type: string
+          maxLength: 255
+          example: "City Metrics"
+        description:
+          type: string
+          example: "Dashboard for city metrics"
+        owner_id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+      x-confidence: high
+    DashboardInput:
+      type: object
+      required:
+        - name
+        - owner_id
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: "City Traffic"
+        description:
+          type: string
+          example: "Dashboard for traffic analytics"
+        owner_id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174000"
+      x-confidence: high
+    DashboardUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: "City Traffic Updated"
+        description:
+          type: string
+          example: "Updated dashboard"
+      x-confidence: high
+    DashboardList:
+      type: object
+      properties:
+        dashboards:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dashboard'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 20
+            total:
+              type: integer
+              example: 10
+    Subscription:
+      type: object
+      required:
+        - id
+        - name
+        - topic_id
+        - admin_id
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174004"
+        name:
+          type: string
+          maxLength: 255
+          example: "Traffic Data Subscription"
+        topic_id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174005"
+        admin_id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+      x-confidence: high
+    SubscriptionInput:
+      type: object
+      required:
+        - name
+        - topic_id
+        - admin_id
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: "Urban Data Feed"
+        topic_id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174005"
+        admin_id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174000"
+      x-confidence: high
+    SubscriptionUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          example: "Updated Traffic Data"
+      x-confidence: high
+    SubscriptionList:
+      type: object
+      properties:
+        subscriptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subscription'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 20
+            total:
+              type: integer
+              example: 10
+    CityObject:
+      type: object
+      required:
+        - id
+        - type
+        - name
+        - location
+        - district
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: "123e4567-e89b-12d3-a456-426614174007"
+        type:
+          type: string
+          example: "park"
+        name:
+          type: string
+          example: "Central Park"
+        location:
+          type: object
+          properties:
+            lat:
+              type: number
+              format: float
+              example: 55.7558
+            lng:
+              type: number
+              format: float
+              example: 37.6176
+          required:
+            - lat
+            - lng
+        district:
+          type: string
+          example: "Central"
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+      x-confidence: high
+    CityObjectInput:
+      type: object
+      required:
+        - type
+        - name
+        - location
+        - district
+      properties:
+        type:
+          type: string
+          example: "fountain"
+        name:
+          type: string
+          example: "City Fountain"
+        location:
+          type: object
+          properties:
+            lat:
+              type: number
+              format: float
+              example: 55.7558
+            lng:
+              type: number
+              format: float
+              example: 37.6176
+          required:
+            - lat
+            - lng
+        district:
+          type: string
+          example: "Central"
+      x-confidence: high
+    CityObjectUpdateInput:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "Updated Central Park"
+        district:
+          type: string
+          example: "North"
+      x-confidence: high
+    CityObjectList:
+      type: object
+      properties:
+        objects:
+          type: array
+          items:
+            $ref: '#/components/schemas/CityObject'
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 20
+            total:
+              type: integer
+              example: 10
+    DataExportInput:
+      type: object
+      required:
+        - object_type
+      properties:
+        object_type:
+          type: string
+          example: "city_object"
+        filters:
+          type: object
+          properties:
+            type:
+              type: string
+              example: "park"
+      x-confidence: high
+    DataExportResult:
+      type: object
+      required:
+        - file_url
+        - size
+        - created_at
+      properties:
+        file_url:
+          type: string
+          format: uri
+          example: "https://storage.example.com/exports/123e4567-e89b-12d3-a456-426614174009.csv"
+        size:
+          type: integer
+          example: 1024
+        created_at:
+          type: string
+          format: date-time
+          example: "2025-01-01T00:00:00Z"
+      x-confidence: high
+    Error:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+          example: "INTERNAL_ERROR"
+        message:
+          type: string
+          example: "An internal error occurred"
+        details:
+          type: object
+          additionalProperties: true
+      x-confidence: high
+  responses:
+    UnauthorizedError:
+      description: Ошибка авторизации
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "UNAUTHORIZED"
+            message: "Authentication required"
+    InvalidInput:
+      description: Некорректные входные данные
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INVALID_INPUT"
+            message: "Invalid input data"
+            details:
+              field: "username"
+              reason: "must be unique"
+    InvalidPagination:
+      description: Некорректные параметры пагинации
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INVALID_PAGINATION"
+            message: "Invalid pagination parameters"
+            details:
+              field: "page"
+              reason: "must be >= 1"
+    UserNotFound:
+      description: Пользователь не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "USER_NOT_FOUND"
+            message: "User not found"
+    DashboardNotFound:
+      description: Дашборд не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "DASHBOARD_NOT_FOUND"
+            message: "Dashboard not found"
+    SubscriptionNotFound:
+      description: Подписка не найдена
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "SUBSCRIPTION_NOT_FOUND"
+            message: "Subscription not found"
+    CityObjectNotFound:
+      description: Объект города не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "CITY_OBJECT_NOT_FOUND"
+            message: "City object not found"
+    DuplicateUser:
+      description: Пользователь с таким именем уже существует
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "DUPLICATE_USER"
+            message: "User with this username already exists"
+    InternalError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            code: "INTERNAL_ERROR"
+            message: "An internal error occurred"
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      x-confidence: assumed
